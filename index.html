@@ -17,6 +17,8 @@
       --accent: #a855f7;
       --accent-glow: rgba(168, 85, 247, 0.45);
       --accent-2: #38bdf8;
+      --beat-scale: 1;
+      --beat-glow: 0px;
     }
 
     * {
@@ -34,7 +36,7 @@
       position: relative;
     }
 
-    /* Background Canvas & Video */
+    /* Background Canvas, Video & Overlay FX */
     #bgCanvas, #bgVideo {
       position: fixed;
       inset: 0;
@@ -59,6 +61,15 @@
       transition: background 0.8s ease;
     }
 
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 20;
+    }
+
     /* Layout */
     .app {
       max-width: 1220px;
@@ -67,6 +78,8 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
+      position: relative;
+      z-index: 5;
     }
 
     .glass {
@@ -75,7 +88,15 @@
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       border-radius: 20px;
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+      box-shadow:
+        0 12px 40px rgba(0, 0, 0, 0.35),
+        0 0 var(--beat-glow) var(--accent-glow);
+      transition: box-shadow 0.08s ease, border-color 0.25s ease;
+    }
+
+    body.remix-mode .glass {
+      border-color: rgba(255, 255, 255, 0.28);
+      transform: scale(var(--beat-scale));
     }
 
     /* Header */
@@ -531,6 +552,7 @@
   <canvas id="bgCanvas"></canvas>
   <video id="bgVideo" autoplay loop muted playsinline></video>
   <div class="bg-overlay"></div>
+  <canvas id="fxCanvas"></canvas>
 
   <div class="app">
     <header class="glass">
@@ -543,6 +565,7 @@
       </div>
       <div class="header-actions">
         <button class="btn active" id="autoMatchBtn">✨ Auto-Match: เปิด</button>
+        <button class="btn" id="safeFxBtn">🛡️ Safe FX: ปิด</button>
         <button class="btn" id="toggleVideoBtn">📺 ซ่อนวิดีโอ</button>
         <button class="btn" id="apiModalBtn">🎬 API วิดีโอ</button>
       </div>
@@ -700,6 +723,8 @@
       }
     };
 
+    const REMIX_KEYWORDS = ['remix', 'dj', 'vip', 'bootleg', 'bass', 'hardstyle', 'sped up', 'nightcore', 'รีมิกซ์', 'ตื๊ด', 'เบส'];
+
     const DEFAULT_PLAYLIST = [
       { id: 'jfKfPfyJRdk', title: 'lofi hip hop radio 📚 beats to relax/study to' },
       { id: '5qap5aO4i9A', title: 'Rainy Night Chill • Lo-fi Beats' },
@@ -709,6 +734,8 @@
     let playlist = JSON.parse(localStorage.getItem('vibetube_playlist')) || DEFAULT_PLAYLIST;
     let currentIndex = 0;
     let currentTheme = 'lofi';
+    let isRemixMode = false;
+    let safeFx = false;
     let autoMatch = true;
     let isPlaying = false;
     let player = null;
@@ -721,448 +748,4 @@
     const nowMeta = document.getElementById('nowMeta');
     const playPauseBtn = document.getElementById('playPauseBtn');
     const playlistEl = document.getElementById('playlistEl');
-    const trackCount = document.getElementById('trackCount');
-    const bgVideo = document.getElementById('bgVideo');
-
-    // Render theme chips
-    function renderThemes() {
-      themeBar.innerHTML = '';
-      Object.entries(THEMES).forEach(([key, t]) => {
-        const btn = document.createElement('button');
-        btn.className = 'theme-chip' + (key === currentTheme ? ' active' : '');
-        btn.textContent = `${t.emoji} ${t.name}`;
-        btn.onclick = () => setTheme(key);
-        themeBar.appendChild(btn);
-      });
-    }
-
-    function setTheme(key) {
-      if (!THEMES[key]) return;
-      currentTheme = key;
-      const t = THEMES[key];
-      document.documentElement.style.setProperty('--accent', t.accent);
-      document.documentElement.style.setProperty('--accent-2', t.accent2);
-      document.documentElement.style.setProperty('--accent-glow', t.accent + '77');
-      nowMeta.textContent = `ธีมปัจจุบัน: ${t.emoji} ${t.name}`;
-      renderThemes();
-      initParticles();
-      maybeFetchVideo(t.query);
-    }
-
-    function detectTheme(title) {
-      const lower = (title || '').toLowerCase();
-      for (const [key, t] of Object.entries(THEMES)) {
-        if (t.keywords.some(kw => lower.includes(kw))) return key;
-      }
-      return 'lofi';
-    }
-
-    // YouTube ID parser
-    function extractYouTubeId(url) {
-      const regExp = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/))([a-zA-Z0-9_-]{11})/;
-      const match = url.match(regExp);
-      return match ? match[1] : null;
-    }
-
-    // Save & render playlist
-    function savePlaylist() {
-      localStorage.setItem('vibetube_playlist', JSON.stringify(playlist));
-    }
-
-    function renderPlaylist() {
-      trackCount.textContent = `${playlist.length} เพลง`;
-      playlistEl.innerHTML = '';
-      playlist.forEach((item, idx) => {
-        const el = document.createElement('div');
-        el.className = 'playlist-item' + (idx === currentIndex ? ' active' : '');
-        const detected = THEMES[detectTheme(item.title)];
-        el.innerHTML = `
-          <img class="playlist-thumb" src="https://i.ytimg.com/vi/${item.id}/default.jpg" alt="" />
-          <div class="playlist-info">
-            <div class="playlist-title">${item.title}</div>
-            <div class="playlist-tag">${detected.emoji} ${detected.name}</div>
-          </div>
-          <button class="del-btn" title="ลบเพลง">✕</button>
-        `;
-        el.onclick = (e) => {
-          if (e.target.classList.contains('del-btn')) return;
-          playTrack(idx);
-        };
-        el.querySelector('.del-btn').onclick = (e) => {
-          e.stopPropagation();
-          playlist.splice(idx, 1);
-          if (currentIndex >= playlist.length) currentIndex = 0;
-          savePlaylist();
-          renderPlaylist();
-        };
-        playlistEl.appendChild(el);
-      });
-    }
-
-    // Load YouTube IFrame API
-    const ytTag = document.createElement('script');
-    ytTag.src = 'https://www.youtube.com/iframe_api';
-    document.head.appendChild(ytTag);
-
-    window.onYouTubeIframeAPIReady = () => {
-      const firstId = playlist[0]?.id || 'jfKfPfyJRdk';
-      player = new YT.Player('ytPlayer', {
-        videoId: firstId,
-        playerVars: { autoplay: 0, controls: 1, modestbranding: 1, rel: 0 },
-        events: {
-          onStateChange: (e) => {
-            if (e.data === YT.PlayerState.PLAYING) {
-              isPlaying = true;
-              vinyl.classList.add('playing');
-              playPauseBtn.textContent = '⏸ หยุด';
-            } else if (e.data === YT.PlayerState.PAUSED) {
-              isPlaying = false;
-              vinyl.classList.remove('playing');
-              playPauseBtn.textContent = '▶ เล่น';
-            } else if (e.data === YT.PlayerState.ENDED) {
-              playTrack((currentIndex + 1) % playlist.length);
-            }
-          }
-        }
-      });
-      if (playlist[0]) {
-        nowTitle.textContent = playlist[0].title;
-        vinylCover.src = `https://i.ytimg.com/vi/${playlist[0].id}/hqdefault.jpg`;
-        if (autoMatch) setTheme(detectTheme(playlist[0].title));
-      }
-    };
-
-    function playTrack(idx) {
-      if (!playlist.length) return;
-      currentIndex = idx;
-      const track = playlist[idx];
-      nowTitle.textContent = track.title;
-      vinylCover.src = `https://i.ytimg.com/vi/${track.id}/hqdefault.jpg`;
-      if (autoMatch) setTheme(detectTheme(track.title));
-      renderPlaylist();
-      if (player && player.loadVideoById) {
-        player.loadVideoById(track.id);
-        const rate = parseFloat(document.getElementById('speedSelect').value);
-        player.setPlaybackRate(rate);
-      }
-    }
-
-    // Add URL form with oEmbed title fetch
-    document.getElementById('addForm').onsubmit = async (e) => {
-      e.preventDefault();
-      const input = document.getElementById('ytUrlInput');
-      const id = extractYouTubeId(input.value.trim());
-      if (!id) {
-        alert('ลิงก์ YouTube ไม่ถูกต้องครับ ลองวางลิงก์จากช่อง URL อีกครั้ง');
-        return;
-      }
-      let title = `YouTube Track (${id})`;
-      try {
-        const res = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${id}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.title) title = data.title;
-        }
-      } catch (_) {}
-      playlist.push({ id, title });
-      savePlaylist();
-      renderPlaylist();
-      playTrack(playlist.length - 1);
-      input.value = '';
-    };
-
-    // Controls
-    playPauseBtn.onclick = () => {
-      if (!player) return;
-      if (isPlaying) player.pauseVideo();
-      else player.playVideo();
-    };
-    document.getElementById('prevBtn').onclick = () => {
-      if (!playlist.length) return;
-      playTrack((currentIndex - 1 + playlist.length) % playlist.length);
-    };
-    document.getElementById('nextBtn').onclick = () => {
-      if (!playlist.length) return;
-      playTrack((currentIndex + 1) % playlist.length);
-    };
-    document.getElementById('speedSelect').onchange = (e) => {
-      if (player && player.setPlaybackRate) player.setPlaybackRate(parseFloat(e.target.value));
-    };
-
-    document.getElementById('autoMatchBtn').onclick = (e) => {
-      autoMatch = !autoMatch;
-      e.target.classList.toggle('active', autoMatch);
-      e.target.textContent = autoMatch ? '✨ Auto-Match: เปิด' : '✨ Auto-Match: ปิด';
-    };
-
-    document.getElementById('toggleVideoBtn').onclick = (e) => {
-      isVideoVisible = !isVideoVisible;
-      document.getElementById('ytBox').classList.toggle('collapsed', !isVideoVisible);
-      e.target.textContent = isVideoVisible ? '🙈 ซ่อนวิดีโอ' : '📺 แสดงวิดีโอ';
-    };
-
-    // Keyboard shortcuts
-    window.addEventListener('keydown', (e) => {
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
-      if (e.code === 'Space') {
-        e.preventDefault();
-        playPauseBtn.click();
-      } else if (e.key.toLowerCase() === 'm' && player) {
-        if (player.isMuted()) player.unMute();
-        else player.mute();
-      }
-    });
-
-    // ====== Optional Pexels / Pixabay Video API ======
-    const apiModal = document.getElementById('apiModal');
-    const apiProviderEl = document.getElementById('apiProvider');
-    const apiKeyEl = document.getElementById('apiKeyInput');
-    apiProviderEl.value = localStorage.getItem('vibetube_api_provider') || 'none';
-    apiKeyEl.value = localStorage.getItem('vibetube_api_key') || '';
-
-    document.getElementById('apiModalBtn').onclick = () => apiModal.classList.add('open');
-    document.getElementById('closeModalBtn').onclick = () => apiModal.classList.remove('open');
-    document.getElementById('saveApiBtn').onclick = () => {
-      localStorage.setItem('vibetube_api_provider', apiProviderEl.value);
-      localStorage.setItem('vibetube_api_key', apiKeyEl.value.trim());
-      apiModal.classList.remove('open');
-      maybeFetchVideo(THEMES[currentTheme].query);
-    };
-
-    async function maybeFetchVideo(query) {
-      const provider = localStorage.getItem('vibetube_api_provider') || 'none';
-      const key = localStorage.getItem('vibetube_api_key') || '';
-      if (provider === 'none' || !key) {
-        bgVideo.style.display = 'none';
-        bgVideo.src = '';
-        return;
-      }
-      try {
-        if (provider === 'pexels') {
-          const res = await fetch(`https://api.pexels.com/videos/search?query=${encodeURIComponent(query)}&per_page=3`, {
-            headers: { Authorization: key }
-          });
-          const data = await res.json();
-          const vid = data.videos?.[0]?.video_files?.find(f => f.width >= 720) || data.videos?.[0]?.video_files?.[0];
-          if (vid?.link) {
-            bgVideo.src = vid.link;
-            bgVideo.style.display = 'block';
-          }
-        } else if (provider === 'pixabay') {
-          const res = await fetch(`https://pixabay.com/api/videos/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(query)}&per_page=3`);
-          const data = await res.json();
-          const url = data.hits?.[0]?.videos?.medium?.url;
-          if (url) {
-            bgVideo.src = url;
-            bgVideo.style.display = 'block';
-          }
-        }
-      } catch (_) {
-        bgVideo.style.display = 'none';
-      }
-    }
-
-    // ====== Ambient Sound Mixer (Web Audio API) ======
-    let audioCtx = null;
-    const gains = {};
-
-    function ensureAudioCtx() {
-      if (audioCtx) {
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        return;
-      }
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-
-      // Helper to create noise buffer
-      function createNoise(type) {
-        const bufferSize = audioCtx.sampleRate * 2;
-        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-        const out = buffer.getChannelData(0);
-        let lastOut = 0;
-        for (let i = 0; i < bufferSize; i++) {
-          const white = Math.random() * 2 - 1;
-          if (type === 'brown') {
-            out[i] = (lastOut + 0.02 * white) / 1.02;
-            lastOut = out[i];
-            out[i] *= 2.5;
-          } else if (type === 'crackle') {
-            out[i] = Math.random() > 0.996 ? (Math.random() * 2 - 1) * 0.9 : white * 0.015;
-          } else {
-            out[i] = white * 0.4;
-          }
-        }
-        const src = audioCtx.createBufferSource();
-        src.buffer = buffer;
-        src.loop = true;
-        return src;
-      }
-
-      // Rain
-      const rainSrc = createNoise('white');
-      const rainFilter = audioCtx.createBiquadFilter();
-      rainFilter.type = 'lowpass';
-      rainFilter.frequency.value = 1100;
-      gains.rain = audioCtx.createGain();
-      gains.rain.gain.value = 0;
-      rainSrc.connect(rainFilter).connect(gains.rain).connect(audioCtx.destination);
-      rainSrc.start();
-
-      // Ocean / Wind
-      const windSrc = createNoise('brown');
-      const windFilter = audioCtx.createBiquadFilter();
-      windFilter.type = 'lowpass';
-      windFilter.frequency.value = 380;
-      gains.wind = audioCtx.createGain();
-      gains.wind.gain.value = 0;
-      windSrc.connect(windFilter).connect(gains.wind).connect(audioCtx.destination);
-      windSrc.start();
-
-      // Crackle / Vinyl
-      const crackleSrc = createNoise('crackle');
-      const crackleFilter = audioCtx.createBiquadFilter();
-      crackleFilter.type = 'highpass';
-      crackleFilter.frequency.value = 900;
-      gains.crackle = audioCtx.createGain();
-      gains.crackle.gain.value = 0;
-      crackleSrc.connect(crackleFilter).connect(gains.crackle).connect(audioCtx.destination);
-      crackleSrc.start();
-    }
-
-    ['rain', 'wind', 'crackle'].forEach(name => {
-      const slider = document.getElementById(`${name}Vol`);
-      const label = document.getElementById(`${name}Val`);
-      slider.oninput = () => {
-        ensureAudioCtx();
-        const v = slider.value / 100;
-        label.textContent = `${slider.value}%`;
-        gains[name].gain.setTargetAtTime(v * 0.65, audioCtx.currentTime, 0.08);
-      };
-    });
-
-    // ====== 60fps Canvas Background Animation ======
-    const bgCanvas = document.getElementById('bgCanvas');
-    const ctx = bgCanvas.getContext('2d');
-    let W = 0, H = 0, particles = [];
-
-    function resize() {
-      W = bgCanvas.width = window.innerWidth;
-      H = bgCanvas.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resize);
-    resize();
-
-    function initParticles() {
-      particles = [];
-      const count = currentTheme === 'rain' ? 140 : currentTheme === 'space' ? 120 : 65;
-      for (let i = 0; i < count; i++) {
-        particles.push({
-          x: Math.random() * W,
-          y: Math.random() * H,
-          r: Math.random() * 3 + 1,
-          vx: (Math.random() - 0.5) * (currentTheme === 'cyberpunk' ? 2.4 : 0.7),
-          vy: currentTheme === 'rain' ? Math.random() * 9 + 7 : (Math.random() * 1.2 + 0.3),
-          a: Math.random() * 0.7 + 0.2
-        });
-      }
-    }
-
-    function drawBg(t) {
-      const th = THEMES[currentTheme];
-      const grad = ctx.createLinearGradient(0, 0, W, H);
-      grad.addColorStop(0, '#070913');
-      grad.addColorStop(0.5, th.accent + '2b');
-      grad.addColorStop(1, '#05070e');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
-
-      // Subtle glowing orbs
-      const ox = W * 0.25 + Math.sin(t * 0.0005) * 60;
-      const oy = H * 0.3 + Math.cos(t * 0.0004) * 40;
-      const orb = ctx.createRadialGradient(ox, oy, 10, ox, oy, 280);
-      orb.addColorStop(0, th.accent + '44');
-      orb.addColorStop(1, 'transparent');
-      ctx.fillStyle = orb;
-      ctx.fillRect(0, 0, W, H);
-
-      // Retro grid for cyberpunk / citypop / phonk
-      if (['cyberpunk', 'citypop', 'phonk'].includes(currentTheme)) {
-        ctx.strokeStyle = th.accent + '33';
-        ctx.lineWidth = 1;
-        const horizon = H * 0.62;
-        for (let i = 0; i < 14; i++) {
-          const y = horizon + Math.pow(i / 14, 2) * (H - horizon);
-          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-        }
-        for (let i = -8; i <= 8; i++) {
-          ctx.beginPath(); ctx.moveTo(W / 2 + i * 40, horizon); ctx.lineTo(W / 2 + i * 190, H); ctx.stroke();
-        }
-      }
-
-      // Particles
-      particles.forEach(p => {
-        if (currentTheme === 'rain') {
-          ctx.strokeStyle = `rgba(147, 197, 253, ${p.a})`;
-          ctx.lineWidth = 1.3;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x - 2, p.y + 16);
-          ctx.stroke();
-          p.y += p.vy; p.x -= 1;
-          if (p.y > H) { p.y = -20; p.x = Math.random() * W; }
-        } else if (currentTheme === 'anime') {
-          ctx.fillStyle = `rgba(249, 168, 212, ${p.a})`;
-          ctx.beginPath();
-          ctx.ellipse(p.x, p.y, p.r * 1.8, p.r, t * 0.002 + p.r, 0, Math.PI * 2);
-          ctx.fill();
-          p.y += p.vy; p.x += Math.sin(t * 0.001 + p.y * 0.01) * 0.8;
-          if (p.y > H) { p.y = -10; p.x = Math.random() * W; }
-        } else if (currentTheme === 'phonk') {
-          ctx.fillStyle = `rgba(251, 146, 60, ${p.a})`;
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-          p.y -= p.vy * 1.6; p.x += p.vx;
-          if (p.y < -10) { p.y = H + 10; p.x = Math.random() * W; }
-        } else {
-          ctx.fillStyle = th.accent2 + Math.floor(p.a * 255).toString(16).padStart(2, '0');
-          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-          p.x += p.vx; p.y += p.vy * (currentTheme === 'space' ? 0.15 : 0.45);
-          if (p.y > H + 10) { p.y = -10; p.x = Math.random() * W; }
-          if (p.x > W + 10) p.x = -10;
-          if (p.x < -10) p.x = W + 10;
-        }
-      });
-
-      drawVisualizer(t);
-      requestAnimationFrame(drawBg);
-    }
-
-    // Visualizer Canvas
-    const vCanvas = document.getElementById('visualizer');
-    const vCtx = vCanvas.getContext('2d');
-    function drawVisualizer(t) {
-      const vw = vCanvas.width = vCanvas.clientWidth;
-      const vh = vCanvas.height = vCanvas.clientHeight;
-      vCtx.clearRect(0, 0, vw, vh);
-      const bars = 38;
-      const bw = vw / bars - 4;
-      const th = THEMES[currentTheme];
-      const grad = vCtx.createLinearGradient(0, vh, 0, 0);
-      grad.addColorStop(0, th.accent);
-      grad.addColorStop(1, th.accent2);
-      vCtx.fillStyle = grad;
-
-      for (let i = 0; i < bars; i++) {
-        const amp = isPlaying
-          ? (Math.sin(t * 0.008 + i * 0.55) * 0.5 + 0.5) * 0.75 + Math.random() * 0.25
-          : 0.12 + Math.sin(t * 0.002 + i * 0.4) * 0.06;
-        const h = Math.max(4, amp * (vh - 10));
-        vCtx.fillRect(i * (bw + 4) + 2, vh - h, bw, h);
-      }
-    }
-
-    renderThemes();
-    renderPlaylist();
-    initParticles();
-    requestAnimationFrame(drawBg);
-  </script>
-</body>
-</html>
+    const trackCount = documen
