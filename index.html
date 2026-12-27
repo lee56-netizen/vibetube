@@ -17,7 +17,6 @@
       --accent: #a855f7;
       --accent-glow: rgba(168, 85, 247, 0.45);
       --accent-2: #38bdf8;
-      --beat-scale: 1;
       --beat-glow: 0px;
     }
 
@@ -36,7 +35,6 @@
       position: relative;
     }
 
-    /* Background Canvas, Video & Overlay FX */
     #bgCanvas, #bgVideo {
       position: fixed;
       inset: 0;
@@ -44,6 +42,7 @@
       height: 100%;
       object-fit: cover;
       z-index: -3;
+      pointer-events: none;
     }
 
     #bgVideo {
@@ -58,6 +57,7 @@
       background: radial-gradient(circle at 25% 20%, transparent 0%, var(--bg-overlay) 75%);
       backdrop-filter: blur(2px);
       z-index: -1;
+      pointer-events: none;
       transition: background 0.8s ease;
     }
 
@@ -70,7 +70,6 @@
       z-index: 20;
     }
 
-    /* Layout */
     .app {
       max-width: 1220px;
       margin: 0 auto;
@@ -96,10 +95,8 @@
 
     body.remix-mode .glass {
       border-color: rgba(255, 255, 255, 0.28);
-      transform: scale(var(--beat-scale));
     }
 
-    /* Header */
     header {
       display: flex;
       flex-wrap: wrap;
@@ -154,6 +151,7 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
+      text-decoration: none;
     }
 
     .btn:hover {
@@ -174,7 +172,6 @@
       box-shadow: 0 0 14px var(--accent-glow);
     }
 
-    /* Theme Bar */
     .theme-bar {
       display: flex;
       gap: 8px;
@@ -210,7 +207,6 @@
       font-weight: 500;
     }
 
-    /* Main Grid */
     .main-grid {
       display: grid;
       grid-template-columns: 1.25fr 0.95fr;
@@ -223,7 +219,6 @@
       }
     }
 
-    /* Left Stage */
     .stage {
       padding: 22px;
       display: flex;
@@ -307,7 +302,6 @@
       background: rgba(0, 0, 0, 0.25);
     }
 
-    /* Controls */
     .controls {
       display: flex;
       flex-wrap: wrap;
@@ -341,7 +335,6 @@
       color: #fff;
     }
 
-    /* Hidden/Visible YT Frame */
     .yt-box {
       width: 100%;
       border-radius: 14px;
@@ -358,12 +351,20 @@
       pointer-events: none;
     }
 
-    #ytPlayer {
+    .yt-frame {
       width: 100%;
       aspect-ratio: 16 / 9;
+      border: 0;
+      display: block;
     }
 
-    /* Right Panel */
+    .status-note {
+      font-size: 0.78rem;
+      color: #fbbf24;
+      text-align: center;
+      min-height: 18px;
+    }
+
     .side {
       display: flex;
       flex-direction: column;
@@ -460,21 +461,28 @@
       color: var(--text-muted);
     }
 
-    .del-btn {
+    .ext-link, .del-btn {
       background: transparent;
       border: none;
-      color: #f87171;
       cursor: pointer;
-      font-size: 0.95rem;
+      font-size: 0.85rem;
       padding: 4px 6px;
-      opacity: 0.75;
+      text-decoration: none;
+    }
+
+    .ext-link {
+      color: var(--accent-2);
+    }
+
+    .del-btn {
+      color: #f87171;
+      opacity: 0.8;
     }
 
     .del-btn:hover {
       opacity: 1;
     }
 
-    /* Ambient Mixer */
     .mixer-row {
       display: flex;
       align-items: center;
@@ -500,7 +508,6 @@
       color: var(--text-muted);
     }
 
-    /* Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -566,7 +573,7 @@
       <div class="header-actions">
         <button class="btn active" id="autoMatchBtn">✨ Auto-Match: เปิด</button>
         <button class="btn" id="safeFxBtn">🛡️ Safe FX: ปิด</button>
-        <button class="btn" id="toggleVideoBtn">📺 ซ่อนวิดีโอ</button>
+        <button class="btn" id="toggleVideoBtn">📺 แสดงวิดีโอ</button>
         <button class="btn" id="apiModalBtn">🎬 API วิดีโอ</button>
       </div>
     </header>
@@ -574,7 +581,6 @@
     <div class="theme-bar glass" id="themeBar"></div>
 
     <div class="main-grid">
-      <!-- Left Stage -->
       <section class="stage glass">
         <div class="vinyl-wrap">
           <div class="vinyl" id="vinyl">
@@ -585,7 +591,7 @@
 
         <div class="now-info">
           <div class="now-title" id="nowTitle">เลือกเพลงหรือวางลิงก์ YouTube เพื่อเริ่มฟัง</div>
-          <div class="now-meta" id="nowMeta">ธีมปัจจุบัน: Lo-fi กลางคืน</div>
+          <div class="now-meta" id="nowMeta">ธีมปัจจุบัน: 🌙 Lo-fi กลางคืน</div>
         </div>
 
         <canvas id="visualizer"></canvas>
@@ -594,6 +600,7 @@
           <button class="btn" id="prevBtn">⏮ ก่อนหน้า</button>
           <button class="btn primary" id="playPauseBtn">▶ เล่น</button>
           <button class="btn" id="nextBtn">⏭ ถัดไป</button>
+          <a class="btn" id="openYtBtn" href="https://www.youtube.com/watch?v=jfKfPfyJRdk" target="_blank" rel="noopener noreferrer">↗ เปิดใน YouTube</a>
           <div class="speed-group">
             <span>ความเร็ว:</span>
             <select id="speedSelect">
@@ -607,14 +614,15 @@
           </div>
         </div>
 
+        <div class="status-note" id="statusNote"></div>
+
         <div class="yt-box collapsed" id="ytBox">
-          <div id="ytPlayer"></div>
+          <div id="ytPlayerHost"></div>
         </div>
 
         <div class="hint">คีย์ลัด: กด Space เพื่อเล่น/หยุด • กด M เพื่อปิด/เปิดเสียง YouTube</div>
       </section>
 
-      <!-- Right Panel -->
       <aside class="side">
         <div class="panel glass">
           <h2>
@@ -622,7 +630,7 @@
             <span id="trackCount" style="font-size:0.78rem;color:var(--text-muted)">0 เพลง</span>
           </h2>
           <form class="add-form" id="addForm">
-            <input type="text" id="ytUrlInput" placeholder="วางลิงก์ YouTube ที่นี่..." required />
+            <input type="text" id="ytUrlInput" placeholder="วางลิงก์ YouTube / YT Music / Shorts..." required />
             <button type="submit" class="btn primary">+ เพิ่ม</button>
           </form>
           <div class="playlist" id="playlistEl"></div>
@@ -650,7 +658,6 @@
     </div>
   </div>
 
-  <!-- Optional Video API Modal -->
   <div class="modal-backdrop" id="apiModal">
     <div class="modal glass">
       <h2 style="font-size:1.05rem;">🎬 ตั้งค่าวิดีโอพื้นหลัง (ไม่บังคับ)</h2>
@@ -669,7 +676,6 @@
   </div>
 
   <script>
-    // ====== 10 Themes & Smart Keyword Mapping ======
     const THEMES = {
       lofi: {
         name: 'Lo-fi กลางคืน', emoji: '🌙', accent: '#a855f7', accent2: '#38bdf8',
@@ -739,6 +745,9 @@
     let autoMatch = true;
     let isPlaying = false;
     let player = null;
+    let useFallbackIframe = false;
+    let pendingVideoId = null;
+    let pendingAutoplay = false;
     let isVideoVisible = false;
 
     const themeBar = document.getElementById('themeBar');
@@ -746,6 +755,652 @@
     const vinylCover = document.getElementById('vinylCover');
     const nowTitle = document.getElementById('nowTitle');
     const nowMeta = document.getElementById('nowMeta');
+    const statusNote = document.getElementById('statusNote');
     const playPauseBtn = document.getElementById('playPauseBtn');
+    const openYtBtn = document.getElementById('openYtBtn');
     const playlistEl = document.getElementById('playlistEl');
-    const trackCount = documen
+    const trackCount = document.getElementById('trackCount');
+    const ytHost = document.getElementById('ytPlayerHost');
+    const bgVideo = document.getElementById('bgVideo');
+
+    function setStatus(msg) {
+      statusNote.textContent = msg || '';
+    }
+
+    function renderThemes() {
+      themeBar.innerHTML = '';
+      Object.entries(THEMES).forEach(([key, t]) => {
+        const btn = document.createElement('button');
+        btn.className = 'theme-chip' + (key === currentTheme ? ' active' : '');
+        btn.textContent = `${t.emoji} ${t.name}`;
+        btn.onclick = () => setTheme(key);
+        themeBar.appendChild(btn);
+      });
+    }
+
+    function updateRemixMode(title) {
+      const lower = (title || '').toLowerCase();
+      const byKeyword = REMIX_KEYWORDS.some(kw => lower.includes(kw));
+      const byTheme = ['cyberpunk', 'phonk'].includes(currentTheme);
+      isRemixMode = byKeyword || byTheme;
+      document.body.classList.toggle('remix-mode', isRemixMode);
+    }
+
+    function setTheme(key, trackTitle = '') {
+      if (!THEMES[key]) return;
+      currentTheme = key;
+      const t = THEMES[key];
+      document.documentElement.style.setProperty('--accent', t.accent);
+      document.documentElement.style.setProperty('--accent-2', t.accent2);
+      document.documentElement.style.setProperty('--accent-glow', t.accent + '77');
+      updateRemixMode(trackTitle || nowTitle.textContent);
+      nowMeta.textContent = `ธีมปัจจุบัน: ${t.emoji} ${t.name}${isRemixMode ? ' • โหมดรีมิกซ์แสงทะลุ UI' : ''}`;
+      renderThemes();
+      initParticles();
+      maybeFetchVideo(t.query);
+    }
+
+    function detectTheme(title) {
+      const lower = (title || '').toLowerCase();
+      for (const [key, t] of Object.entries(THEMES)) {
+        if (t.keywords.some(kw => lower.includes(kw))) return key;
+      }
+      return 'lofi';
+    }
+
+    function extractYouTubeId(input) {
+      const raw = (input || '').trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return raw;
+      const match = raw.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?.*v=|embed\/|v\/|shorts\/|live\/)|music\.youtube\.com\/watch\?.*v=)([a-zA-Z0-9_-]{11})/);
+      return match ? match[1] : null;
+    }
+
+    function savePlaylist() {
+      localStorage.setItem('vibetube_playlist', JSON.stringify(playlist));
+    }
+
+    function renderPlaylist() {
+      trackCount.textContent = `${playlist.length} เพลง`;
+      playlistEl.innerHTML = '';
+      playlist.forEach((item, idx) => {
+        const el = document.createElement('div');
+        el.className = 'playlist-item' + (idx === currentIndex ? ' active' : '');
+        const detected = THEMES[detectTheme(item.title)];
+        el.innerHTML = `
+          <img class="playlist-thumb" src="https://i.ytimg.com/vi/${item.id}/default.jpg" alt="" />
+          <div class="playlist-info">
+            <div class="playlist-title">${item.title}</div>
+            <div class="playlist-tag">${detected.emoji} ${detected.name}</div>
+          </div>
+          <a class="ext-link" href="https://www.youtube.com/watch?v=${item.id}" target="_blank" rel="noopener noreferrer" title="เปิดใน YouTube">↗</a>
+          <button class="del-btn" title="ลบเพลง">✕</button>
+        `;
+        el.onclick = (e) => {
+          if (e.target.closest('.del-btn') || e.target.closest('.ext-link')) return;
+          playTrack(idx, true);
+        };
+        el.querySelector('.del-btn').onclick = (e) => {
+          e.stopPropagation();
+          playlist.splice(idx, 1);
+          if (currentIndex >= playlist.length) currentIndex = 0;
+          savePlaylist();
+          renderPlaylist();
+        };
+        playlistEl.appendChild(el);
+      });
+    }
+
+    function mountFallbackIframe(videoId, autoplay = false) {
+      useFallbackIframe = true;
+      ytHost.innerHTML = `
+        <iframe
+          class="yt-frame"
+          src="https://www.youtube-nocookie.com/embed/${videoId}?autoplay=${autoplay ? 1 : 0}&rel=0&modestbranding=1"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowfullscreen
+        ></iframe>
+      `;
+      if (autoplay) {
+        isPlaying = true;
+        vinyl.classList.add('playing');
+        playPauseBtn.textContent = '⏸ หยุด';
+      }
+      setStatus('ใช้ตัวเล่นสำรอง (หากคลิปบล็อกการฝัง ให้กดปุ่ม "เปิดใน YouTube")');
+    }
+
+    function loadVideoIntoPlayer(videoId, autoplay = false) {
+      pendingVideoId = videoId;
+      pendingAutoplay = autoplay;
+      openYtBtn.href = `https://www.youtube.com/watch?v=${videoId}`;
+
+      if (useFallbackIframe) {
+        mountFallbackIframe(videoId, autoplay);
+        return;
+      }
+
+      if (player && typeof player.loadVideoById === 'function') {
+        try {
+          const rate = parseFloat(document.getElementById('speedSelect').value) || 1;
+          if (autoplay) player.loadVideoById(videoId);
+          else player.cueVideoById(videoId);
+          if (typeof player.setPlaybackRate === 'function') player.setPlaybackRate(rate);
+          setStatus('');
+          return;
+        } catch (_) {}
+      }
+
+      // ถ้า YT API ยังไม่พร้อม ให้ขึ้นตัวเล่นสำรองทันทีเพื่อกดเล่นได้
+      mountFallbackIframe(videoId, autoplay);
+    }
+
+    const ytTag = document.createElement('script');
+    ytTag.src = 'https://www.youtube.com/iframe_api';
+    ytTag.onerror = () => {
+      if (playlist[currentIndex]) mountFallbackIframe(playlist[currentIndex].id, false);
+    };
+    document.head.appendChild(ytTag);
+
+    window.onYouTubeIframeAPIReady = () => {
+      const firstId = playlist[0]?.id || 'jfKfPfyJRdk';
+      ytHost.innerHTML = '<div id="ytPlayerDiv"></div>';
+      try {
+        player = new YT.Player('ytPlayerDiv', {
+          videoId: firstId,
+          playerVars: { autoplay: 0, controls: 1, modestbranding: 1, rel: 0 },
+          events: {
+            onReady: () => {
+              if (pendingVideoId) {
+                if (pendingAutoplay) player.loadVideoById(pendingVideoId);
+                else player.cueVideoById(pendingVideoId);
+              }
+            },
+            onStateChange: (e) => {
+              if (e.data === YT.PlayerState.PLAYING) {
+                isPlaying = true;
+                vinyl.classList.add('playing');
+                playPauseBtn.textContent = '⏸ หยุด';
+                setStatus('');
+              } else if (e.data === YT.PlayerState.PAUSED) {
+                isPlaying = false;
+                vinyl.classList.remove('playing');
+                playPauseBtn.textContent = '▶ เล่น';
+              } else if (e.data === YT.PlayerState.ENDED) {
+                playTrack((currentIndex + 1) % playlist.length, true);
+              }
+            },
+            onError: () => {
+              const track = playlist[currentIndex];
+              if (track) mountFallbackIframe(track.id, false);
+            }
+          }
+        });
+      } catch (_) {
+        mountFallbackIframe(firstId, false);
+      }
+    };
+
+    function playTrack(idx, autoplay = true) {
+      if (!playlist.length) return;
+      currentIndex = idx;
+      const track = playlist[idx];
+      nowTitle.textContent = track.title;
+      vinylCover.src = `https://i.ytimg.com/vi/${track.id}/hqdefault.jpg`;
+      if (autoMatch) setTheme(detectTheme(track.title), track.title);
+      else updateRemixMode(track.title);
+      renderPlaylist();
+      loadVideoIntoPlayer(track.id, autoplay);
+    }
+
+    document.getElementById('addForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('ytUrlInput');
+      const id = extractYouTubeId(input.value);
+      if (!id) {
+        setStatus('ลิงก์ YouTube ไม่ถูกต้อง ลองวางลิงก์ watch?v= หรือ youtu.be อีกครั้ง');
+        return;
+      }
+      let title = `YouTube Track (${id})`;
+      try {
+        const res = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${id}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.title) title = data.title;
+        }
+      } catch (_) {}
+      playlist.push({ id, title });
+      savePlaylist();
+      renderPlaylist();
+      playTrack(playlist.length - 1, true);
+      input.value = '';
+    };
+
+    playPauseBtn.onclick = () => {
+      if (!useFallbackIframe && player && typeof player.playVideo === 'function') {
+        if (isPlaying) player.pauseVideo();
+        else player.playVideo();
+        return;
+      }
+      // โหมดสำรอง: สลับสถานะเอฟเฟกต์ + เปิดกรอบวิดีโอให้กดเล่นได้ตรงๆ
+      isPlaying = !isPlaying;
+      vinyl.classList.toggle('playing', isPlaying);
+      playPauseBtn.textContent = isPlaying ? '⏸ หยุด' : '▶ เล่น';
+      if (!isVideoVisible) {
+        isVideoVisible = true;
+        document.getElementById('ytBox').classList.remove('collapsed');
+        document.getElementById('toggleVideoBtn').textContent = '🙈 ซ่อนวิดีโอ';
+      }
+    };
+
+    document.getElementById('prevBtn').onclick = () => {
+      if (!playlist.length) return;
+      playTrack((currentIndex - 1 + playlist.length) % playlist.length, true);
+    };
+    document.getElementById('nextBtn').onclick = () => {
+      if (!playlist.length) return;
+      playTrack((currentIndex + 1) % playlist.length, true);
+    };
+    document.getElementById('speedSelect').onchange = (e) => {
+      if (!useFallbackIframe && player && typeof player.setPlaybackRate === 'function') {
+        player.setPlaybackRate(parseFloat(e.target.value));
+      }
+    };
+
+    document.getElementById('autoMatchBtn').onclick = (e) => {
+      autoMatch = !autoMatch;
+      e.target.classList.toggle('active', autoMatch);
+      e.target.textContent = autoMatch ? '✨ Auto-Match: เปิด' : '✨ Auto-Match: ปิด';
+    };
+
+    document.getElementById('safeFxBtn').onclick = (e) => {
+      safeFx = !safeFx;
+      e.target.classList.toggle('active', safeFx);
+      e.target.textContent = safeFx ? '🛡️ Safe FX: เปิด' : '🛡️ Safe FX: ปิด';
+    };
+
+    document.getElementById('toggleVideoBtn').onclick = (e) => {
+      isVideoVisible = !isVideoVisible;
+      document.getElementById('ytBox').classList.toggle('collapsed', !isVideoVisible);
+      e.target.textContent = isVideoVisible ? '🙈 ซ่อนวิดีโอ' : '📺 แสดงวิดีโอ';
+    };
+
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        playPauseBtn.click();
+      } else if (e.key.toLowerCase() === 'm' && !useFallbackIframe && player) {
+        if (player.isMuted()) player.unMute();
+        else player.mute();
+      }
+    });
+
+    const apiModal = document.getElementById('apiModal');
+    const apiProviderEl = document.getElementById('apiProvider');
+    const apiKeyEl = document.getElementById('apiKeyInput');
+    apiProviderEl.value = localStorage.getItem('vibetube_api_provider') || 'none';
+    apiKeyEl.value = localStorage.getItem('vibetube_api_key') || '';
+
+    document.getElementById('apiModalBtn').onclick = () => apiModal.classList.add('open');
+    document.getElementById('closeModalBtn').onclick = () => apiModal.classList.remove('open');
+    document.getElementById('saveApiBtn').onclick = () => {
+      localStorage.setItem('vibetube_api_provider', apiProviderEl.value);
+      localStorage.setItem('vibetube_api_key', apiKeyEl.value.trim());
+      apiModal.classList.remove('open');
+      maybeFetchVideo(THEMES[currentTheme].query);
+    };
+
+    async function maybeFetchVideo(query) {
+      const provider = localStorage.getItem('vibetube_api_provider') || 'none';
+      const key = localStorage.getItem('vibetube_api_key') || '';
+      if (provider === 'none' || !key) {
+        bgVideo.style.display = 'none';
+        bgVideo.src = '';
+        return;
+      }
+      try {
+        if (provider === 'pexels') {
+          const res = await fetch(`https://api.pexels.com/videos/search?query=${encodeURIComponent(query)}&per_page=3`, {
+            headers: { Authorization: key }
+          });
+          const data = await res.json();
+          const vid = data.videos?.[0]?.video_files?.find(f => f.width >= 720) || data.videos?.[0]?.video_files?.[0];
+          if (vid?.link) {
+            bgVideo.src = vid.link;
+            bgVideo.style.display = 'block';
+          }
+        } else if (provider === 'pixabay') {
+          const res = await fetch(`https://pixabay.com/api/videos/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(query)}&per_page=3`);
+          const data = await res.json();
+          const url = data.hits?.[0]?.videos?.medium?.url;
+          if (url) {
+            bgVideo.src = url;
+            bgVideo.style.display = 'block';
+          }
+        }
+      } catch (_) {
+        bgVideo.style.display = 'none';
+      }
+    }
+
+    let audioCtx = null;
+    const gains = {};
+
+    function ensureAudioCtx() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+      function createNoise(type) {
+        const bufferSize = audioCtx.sampleRate * 2;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const out = buffer.getChannelData(0);
+        let lastOut = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          if (type === 'brown') {
+            out[i] = (lastOut + 0.02 * white) / 1.02;
+            lastOut = out[i];
+            out[i] *= 2.5;
+          } else if (type === 'crackle') {
+            out[i] = Math.random() > 0.996 ? (Math.random() * 2 - 1) * 0.9 : white * 0.015;
+          } else {
+            out[i] = white * 0.4;
+          }
+        }
+        const src = audioCtx.createBufferSource();
+        src.buffer = buffer;
+        src.loop = true;
+        return src;
+      }
+
+      const rainSrc = createNoise('white');
+      const rainFilter = audioCtx.createBiquadFilter();
+      rainFilter.type = 'lowpass';
+      rainFilter.frequency.value = 1100;
+      gains.rain = audioCtx.createGain();
+      gains.rain.gain.value = 0;
+      rainSrc.connect(rainFilter).connect(gains.rain).connect(audioCtx.destination);
+      rainSrc.start();
+
+      const windSrc = createNoise('brown');
+      const windFilter = audioCtx.createBiquadFilter();
+      windFilter.type = 'lowpass';
+      windFilter.frequency.value = 380;
+      gains.wind = audioCtx.createGain();
+      gains.wind.gain.value = 0;
+      windSrc.connect(windFilter).connect(gains.wind).connect(audioCtx.destination);
+      windSrc.start();
+
+      const crackleSrc = createNoise('crackle');
+      const crackleFilter = audioCtx.createBiquadFilter();
+      crackleFilter.type = 'highpass';
+      crackleFilter.frequency.value = 900;
+      gains.crackle = audioCtx.createGain();
+      gains.crackle.gain.value = 0;
+      crackleSrc.connect(crackleFilter).connect(gains.crackle).connect(audioCtx.destination);
+      crackleSrc.start();
+    }
+
+    ['rain', 'wind', 'crackle'].forEach(name => {
+      const slider = document.getElementById(`${name}Vol`);
+      const label = document.getElementById(`${name}Val`);
+      slider.oninput = () => {
+        ensureAudioCtx();
+        const v = slider.value / 100;
+        label.textContent = `${slider.value}%`;
+        gains[name].gain.setTargetAtTime(v * 0.65, audioCtx.currentTime, 0.08);
+      };
+    });
+
+    const bgCanvas = document.getElementById('bgCanvas');
+    const ctx = bgCanvas.getContext('2d');
+    const fxCanvas = document.getElementById('fxCanvas');
+    const fxCtx = fxCanvas.getContext('2d');
+    let W = 0, H = 0, particles = [], shockwaves = [];
+    let lastBeatTime = 0;
+
+    function resize() {
+      W = bgCanvas.width = fxCanvas.width = window.innerWidth;
+      H = bgCanvas.height = fxCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function initParticles() {
+      particles = [];
+      const count = currentTheme === 'rain' ? 140 : currentTheme === 'space' ? 120 : 65;
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: Math.random() * 3 + 1,
+          vx: (Math.random() - 0.5) * (currentTheme === 'cyberpunk' ? 2.4 : 0.7),
+          vy: currentTheme === 'rain' ? Math.random() * 9 + 7 : (Math.random() * 1.2 + 0.3),
+          a: Math.random() * 0.7 + 0.2
+        });
+      }
+    }
+
+    function drawAnimeSilhouette(x, y, scale, alpha, variant, t) {
+      fxCtx.save();
+      fxCtx.translate(x, y);
+      fxCtx.scale(scale, scale);
+      fxCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+      const th = THEMES[currentTheme];
+      fxCtx.shadowColor = th.accent2;
+      fxCtx.shadowBlur = safeFx ? 12 : 26;
+
+      const grad = fxCtx.createLinearGradient(0, -140, 0, 140);
+      grad.addColorStop(0, th.accent2);
+      grad.addColorStop(1, th.accent);
+      fxCtx.fillStyle = grad;
+
+      fxCtx.beginPath();
+      fxCtx.arc(0, -68, 22, 0, Math.PI * 2);
+      fxCtx.fill();
+
+      const sway = Math.sin(t * 0.004) * 10;
+      fxCtx.beginPath();
+      fxCtx.moveTo(-22, -74);
+      fxCtx.quadraticCurveTo(-55 + sway, -20, -34 + sway * 1.3, 55);
+      fxCtx.lineTo(-10, 20);
+      fxCtx.moveTo(22, -74);
+      fxCtx.quadraticCurveTo(55 - sway, -20, 34 - sway * 1.3, 55);
+      fxCtx.lineTo(10, 20);
+      fxCtx.fill();
+
+      fxCtx.beginPath();
+      fxCtx.moveTo(-18, -40);
+      fxCtx.lineTo(18, -40);
+      fxCtx.lineTo(variant % 2 === 0 ? 48 : 34, 72);
+      fxCtx.lineTo(-34, 72);
+      fxCtx.closePath();
+      fxCtx.fill();
+
+      fxCtx.strokeStyle = 'rgba(255,255,255,0.75)';
+      fxCtx.lineWidth = 2.5;
+      fxCtx.beginPath();
+      fxCtx.ellipse(0, -98, 28, 7, 0, 0, Math.PI * 2);
+      fxCtx.stroke();
+
+      fxCtx.restore();
+    }
+
+    function drawOverlayFx(t) {
+      fxCtx.clearRect(0, 0, W, H);
+      const th = THEMES[currentTheme];
+      const speedRate = parseFloat(document.getElementById('speedSelect').value) || 1;
+      const intensity = safeFx ? 0.35 : 1;
+
+      if (isPlaying && isRemixMode) {
+        const beatInterval = Math.max(240, 520 / speedRate);
+        if (t - lastBeatTime > beatInterval) {
+          lastBeatTime = t;
+          shockwaves.push({
+            x: W * (0.2 + Math.random() * 0.6),
+            y: H * (0.2 + Math.random() * 0.6),
+            r: 20,
+            maxR: Math.max(W, H) * (safeFx ? 0.35 : 0.62),
+            alpha: safeFx ? 0.25 : 0.65
+          });
+        }
+
+        const beamAlpha = (0.14 + Math.sin(t * 0.015 * speedRate) * 0.08) * intensity;
+        const leftBeam = fxCtx.createLinearGradient(0, 0, W * 0.28, 0);
+        leftBeam.addColorStop(0, th.accent + Math.floor(beamAlpha * 255).toString(16).padStart(2, '0'));
+        leftBeam.addColorStop(1, 'transparent');
+        fxCtx.fillStyle = leftBeam;
+        fxCtx.fillRect(0, 0, W * 0.28, H);
+
+        const rightBeam = fxCtx.createLinearGradient(W, 0, W * 0.72, 0);
+        rightBeam.addColorStop(0, th.accent2 + Math.floor(beamAlpha * 255).toString(16).padStart(2, '0'));
+        rightBeam.addColorStop(1, 'transparent');
+        fxCtx.fillStyle = rightBeam;
+        fxCtx.fillRect(W * 0.72, 0, W * 0.28, H);
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.r += (safeFx ? 6 : 12) * speedRate;
+          sw.alpha *= safeFx ? 0.94 : 0.96;
+          fxCtx.strokeStyle = i % 2 === 0 ? th.accent : th.accent2;
+          fxCtx.globalAlpha = Math.max(0, sw.alpha);
+          fxCtx.lineWidth = safeFx ? 2 : 4;
+          fxCtx.beginPath();
+          fxCtx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          fxCtx.stroke();
+          if (sw.r > sw.maxR || sw.alpha < 0.02) shockwaves.splice(i, 1);
+        }
+        fxCtx.globalAlpha = 1;
+
+        const pulse = Math.max(0, Math.sin(t * 0.014 * speedRate));
+        document.documentElement.style.setProperty('--beat-glow', `${Math.round(pulse * (safeFx ? 14 : 38))}px`);
+      } else {
+        document.documentElement.style.setProperty('--beat-glow', '0px');
+      }
+
+      if (currentTheme === 'anime') {
+        const cycleDuration = 5200;
+        const cycleIndex = Math.floor(t / cycleDuration);
+        const phase = (t % cycleDuration) / cycleDuration;
+
+        let alpha = 0;
+        if (phase < 0.14) alpha = phase / 0.14;
+        else if (phase < 0.82) alpha = 1;
+        else alpha = Math.max(0, (1 - phase) / 0.18);
+
+        alpha *= safeFx ? 0.45 : 0.72;
+        if (alpha > 0.01) {
+          const side = cycleIndex % 2 === 0 ? 0.14 : 0.86;
+          const x = W * side + Math.cos(t * 0.0014 + cycleIndex) * 28;
+          const y = H * 0.56 + Math.sin(t * 0.0022 + cycleIndex) * 22;
+          drawAnimeSilhouette(x, y, Math.min(1.15, Math.max(0.75, W / 1200)), alpha, cycleIndex, t);
+        }
+      }
+    }
+
+    function drawBg(t) {
+      const th = THEMES[currentTheme];
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, '#070913');
+      grad.addColorStop(0.5, th.accent + '2b');
+      grad.addColorStop(1, '#05070e');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      const ox = W * 0.25 + Math.sin(t * 0.0005) * 60;
+      const oy = H * 0.3 + Math.cos(t * 0.0004) * 40;
+      const orb = ctx.createRadialGradient(ox, oy, 10, ox, oy, 280);
+      orb.addColorStop(0, th.accent + '44');
+      orb.addColorStop(1, 'transparent');
+      ctx.fillStyle = orb;
+      ctx.fillRect(0, 0, W, H);
+
+      if (['cyberpunk', 'citypop', 'phonk'].includes(currentTheme)) {
+        ctx.strokeStyle = th.accent + '33';
+        ctx.lineWidth = 1;
+        const horizon = H * 0.62;
+        for (let i = 0; i < 14; i++) {
+          const y = horizon + Math.pow(i / 14, 2) * (H - horizon);
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+        for (let i = -8; i <= 8; i++) {
+          ctx.beginPath(); ctx.moveTo(W / 2 + i * 40, horizon); ctx.lineTo(W / 2 + i * 190, H); ctx.stroke();
+        }
+      }
+
+      particles.forEach(p => {
+        if (currentTheme === 'rain') {
+          ctx.strokeStyle = `rgba(147, 197, 253, ${p.a})`;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - 2, p.y + 16);
+          ctx.stroke();
+          p.y += p.vy; p.x -= 1;
+          if (p.y > H) { p.y = -20; p.x = Math.random() * W; }
+        } else if (currentTheme === 'anime') {
+          ctx.fillStyle = `rgba(249, 168, 212, ${p.a})`;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, p.r * 1.8, p.r, t * 0.002 + p.r, 0, Math.PI * 2);
+          ctx.fill();
+          p.y += p.vy; p.x += Math.sin(t * 0.001 + p.y * 0.01) * 0.8;
+          if (p.y > H) { p.y = -10; p.x = Math.random() * W; }
+        } else if (currentTheme === 'phonk') {
+          ctx.fillStyle = `rgba(251, 146, 60, ${p.a})`;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+          p.y -= p.vy * 1.6; p.x += p.vx;
+          if (p.y < -10) { p.y = H + 10; p.x = Math.random() * W; }
+        } else {
+          ctx.fillStyle = th.accent2 + Math.floor(p.a * 255).toString(16).padStart(2, '0');
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+          p.x += p.vx; p.y += p.vy * (currentTheme === 'space' ? 0.15 : 0.45);
+          if (p.y > H + 10) { p.y = -10; p.x = Math.random() * W; }
+          if (p.x > W + 10) p.x = -10;
+          if (p.x < -10) p.x = W + 10;
+        }
+      });
+
+      drawOverlayFx(t);
+      drawVisualizer(t);
+      requestAnimationFrame(drawBg);
+    }
+
+    const vCanvas = document.getElementById('visualizer');
+    const vCtx = vCanvas.getContext('2d');
+    function drawVisualizer(t) {
+      const vw = vCanvas.width = vCanvas.clientWidth;
+      const vh = vCanvas.height = vCanvas.clientHeight;
+      vCtx.clearRect(0, 0, vw, vh);
+      const bars = 38;
+      const bw = vw / bars - 4;
+      const th = THEMES[currentTheme];
+      const grad = vCtx.createLinearGradient(0, vh, 0, 0);
+      grad.addColorStop(0, th.accent);
+      grad.addColorStop(1, th.accent2);
+      vCtx.fillStyle = grad;
+
+      for (let i = 0; i < bars; i++) {
+        const amp = isPlaying
+          ? (Math.sin(t * 0.008 + i * 0.55) * 0.5 + 0.5) * 0.75 + Math.random() * 0.25
+          : 0.12 + Math.sin(t * 0.002 + i * 0.4) * 0.06;
+        const h = Math.max(4, amp * (vh - 10));
+        vCtx.fillRect(i * (bw + 4) + 2, vh - h, bw, h);
+      }
+    }
+
+    renderThemes();
+    renderPlaylist();
+    initParticles();
+    if (playlist[0]) {
+      nowTitle.textContent = playlist[0].title;
+      vinylCover.src = `https://i.ytimg.com/vi/${playlist[0].id}/hqdefault.jpg`;
+      openYtBtn.href = `https://www.youtube.com/watch?v=${playlist[0].id}`;
+      if (autoMatch) setTheme(detectTheme(playlist[0].title), playlist[0].title);
+    }
+    requestAnimationFrame(drawBg);
+  </script>
+</body>
+</html>
